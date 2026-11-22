@@ -6,6 +6,8 @@ The engine, bot, screens, Reanimated feedback and Firestore/outbox adapter are i
 
 Repository: [Maryam-amjad4/502-mobile-game](https://github.com/Maryam-amjad4/502-mobile-game), private. Grant the instructor access before GCR submission. The workspace began without Git; it now has a `main` branch and `origin` remote.
 
+The pushed app source was verified from a **clean GitHub clone**: `npm ci`, all 15 tests, strict types, and a fresh Expo web launch with actual start/draw interaction passed. The later verification-documentation commit does not change app code.
+
 ## Install and run
 
 Developed on Windows with Node **24.18.0**, npm **11.16.0**, Expo **58.0.26**, React **19.3.0**, React Native **0.88.1**. Expo 58 supports Node `^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`.

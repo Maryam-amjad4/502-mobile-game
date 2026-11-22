@@ -27,7 +27,7 @@ Date: 22 November 2026. This records executed checks separately from source-leve
 | Firebase | No project client configuration supplied. Console requires Google sign-in; CLI reports no authorized accounts. **No real cloud write/read or deployment.** |
 | GitHub | Local Git initialized; private repository created at [Maryam-amjad4/502-mobile-game](https://github.com/Maryam-amjad4/502-mobile-game). Final push status is recorded in README/handoff. Instructor needs access to this private repository. |
 | Icon | PNG generated from original geometry and visually inspected; launcher mask preview pending. |
-| Lockfile | `npm ci --dry-run --ignore-scripts`: **pass**. This validates install resolution; no fresh-clone install is claimed. |
+| Clean GitHub clone | Fresh temporary clone of pushed app commit `287c6e621fbfec6320750a4a8ae164d45271f89f`: **`npm ci`, all 15 tests and strict types pass**. Its separate Expo server launched on port 8082; headless Edge verified Home → new seven-card match → Draw 1 adds one card, with no page errors. Temporary validation server then stopped. |
 | Recording playback | Final saved WebM played to completion in headless Edge: **171.36 seconds**, 368×800 video, `ended: true`, no media error. |
 | Dependency audit | Patched transitive gRPC using a same-major override; security emulator passes with it. Latest `npm audit --omit=dev`: **3 moderate, 0 high/critical**, originating from Expo fingerprint/minimatch tooling. Full install audit reports 16 moderate. Automatic proposed Expo 52 downgrade was not applied to SDK 58. |
 
