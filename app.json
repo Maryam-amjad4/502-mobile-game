@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "502 Card Duel",
+    "slug": "502-card-duel",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "card502",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.cardduel.game502"
+    },
+    "android": {
+      "package": "com.cardduel.game502",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#10172B"
+      }
+    },
+    "plugins": ["expo-router", "expo-status-bar"],
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

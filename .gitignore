@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+.env
+.env.local
+*.tsbuildinfo
+android/
+ios/
+firebase-debug.log
+firestore-debug.log
+test-results/
+playwright-report/
