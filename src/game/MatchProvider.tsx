@@ -7,7 +7,6 @@ import React, {
   useState,
 } from "react";
 import { AppState } from "react-native";
-import * as Crypto from "expo-crypto";
 import {
   Action,
   Player,
@@ -22,8 +21,40 @@ import { history } from "../history/firebase";
 import { MatchRecord } from "../history/outbox";
 
 export { version } from "./engine";
-const fresh = () =>
-  deal(Crypto.randomUUID(), Crypto.getRandomValues(new Uint32Array(1))[0]!);
+
+function randomSeed(): number {
+  try {
+    const webCrypto = globalThis.crypto;
+    if (webCrypto?.getRandomValues) {
+      return webCrypto.getRandomValues(new Uint32Array(1))[0]!;
+    }
+    const expoCrypto = require("expo-crypto") as typeof import("expo-crypto");
+    return expoCrypto.getRandomValues(new Uint32Array(1))[0]!;
+  } catch {
+    return (Math.random() * 0x100000000) >>> 0;
+  }
+}
+
+function randomMatchId(): string {
+  try {
+    const webCrypto = globalThis.crypto;
+    if (webCrypto?.randomUUID) {
+      return webCrypto.randomUUID();
+    }
+    const expoCrypto = require("expo-crypto") as typeof import("expo-crypto");
+    return expoCrypto.randomUUID();
+  } catch {
+    const hex = Array.from({ length: 16 }, () =>
+      Math.floor(Math.random() * 256),
+    );
+    hex[6] = (hex[6]! & 0x0f) | 0x40;
+    hex[8] = (hex[8]! & 0x3f) | 0x80;
+    const h = hex.map((b) => b.toString(16).padStart(2, "0")).join("");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+}
+
+const fresh = () => deal(randomMatchId(), randomSeed());
 function useController() {
   const [state, setState] = useState<State>(fresh);
   const current = useRef(state);

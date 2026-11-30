@@ -5,6 +5,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -26,6 +27,7 @@ import {
   suitNames,
   symbols,
 } from "../src/components/ui";
+
 export default function Game() {
   const {
     state: s,
@@ -41,6 +43,7 @@ export default function Game() {
   const [menu, setMenu] = useState(false);
   const token = version(s);
   const ended = s.phase === "round" || s.phase === "match";
+
   const confirm = useCallback(
     (kind: "leave" | "restart") => {
       const run = () => {
@@ -69,12 +72,14 @@ export default function Game() {
     },
     [ended, restart, setActive],
   );
+
   useFocusEffect(
     useCallback(() => {
       setActive(true);
       return () => setActive(false);
     }, [setActive]),
   );
+
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       confirm("leave");
@@ -82,10 +87,13 @@ export default function Game() {
     });
     return () => sub.remove();
   }, [confirm]);
+
   useEffect(() => setSelected(null), [s.revision, s.matchId]);
+
   const send = (a: Action) => {
     if (s.actor === "human" || a.type === "next") dispatch("human", a, token);
   };
+
   const top = s.discard.at(-1)!;
   const response = actions.find((a) =>
     ["draw", "take", "skip", "pass"].includes(a.type),
@@ -98,6 +106,7 @@ export default function Game() {
         : response?.type === "pass"
           ? "Pass · no cards available"
           : "Draw 1";
+
   const prompt =
     s.actor === "bot"
       ? "Bot's turn"
@@ -110,128 +119,260 @@ export default function Game() {
             : s.pending?.kind === "skip"
               ? "Play any 8 or skip this turn · No cards drawn"
               : "Your turn · Match suit or rank";
-  if (ended)
+
+  const isRedSuit = s.activeSuit === "H" || s.activeSuit === "D";
+
+  if (ended) {
+    const roundHumanWon = s.result!.winner === "human";
+    const matchHumanWon = s.result!.matchWinner === "human";
     return (
       <Page>
         <Motion event={token} kind="result">
-          <Announce
-            focus
-            text={`${s.result!.winner === "human" ? "You" : "Bot"} won the round`}
-          />
+          <View style={local.resultHero}>
+            <View
+              style={[
+                local.resultBadge,
+                {
+                  borderColor:
+                    s.phase === "match"
+                      ? matchHumanWon
+                        ? colors.gold
+                        : colors.coral
+                      : roundHumanWon
+                        ? colors.teal
+                        : colors.coral,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  local.resultBadgeText,
+                  {
+                    color:
+                      s.phase === "match"
+                        ? matchHumanWon
+                          ? colors.gold
+                          : colors.coral
+                        : roundHumanWon
+                          ? colors.teal
+                          : colors.coral,
+                  },
+                ]}
+              >
+                {s.phase === "match"
+                  ? "★ MATCH COMPLETE"
+                  : `ROUND ${s.round} COMPLETE`}
+              </Text>
+            </View>
+            <Announce
+              focus
+              text={`${roundHumanWon ? "You" : "Bot"} won the round`}
+            />
+            <Label muted>
+              {s.result!.reason === "seven"
+                ? "7♥ ended the round"
+                : "Hand emptied"}
+            </Label>
+          </View>
         </Motion>
-        <Label>
-          {s.result!.reason === "seven" ? "7♥ ended the round" : "Hand emptied"}
-        </Label>
+
         <Panel>
           <Label heading>Penalty scores</Label>
-          <Label>
-            You · +{s.result!.points.human} this round → {s.totals.human} total
-          </Label>
-          <Label>
-            Bot · +{s.result!.points.bot} this round → {s.totals.bot} total
-          </Label>
+          <View style={local.scoreTableRow}>
+            <Text style={local.scorePlayer}>You</Text>
+            <Text style={local.scoreDetail}>
+              You · +{s.result!.points.human} this round → {s.totals.human}{" "}
+              total
+            </Text>
+          </View>
+          <View style={local.scoreDivider} />
+          <View style={local.scoreTableRow}>
+            <Text style={local.scorePlayer}>Bot</Text>
+            <Text style={local.scoreDetail}>
+              Bot · +{s.result!.points.bot} this round → {s.totals.bot} total
+            </Text>
+          </View>
         </Panel>
+
         {s.phase === "match" ? (
           <>
-            <Panel>
+            <Panel accent={matchHumanWon ? "gold" : "coral"}>
               <Announce
                 focus
-                text={`${s.result!.matchWinner === "human" ? "You win" : "Bot wins"} the match`}
+                text={`${matchHumanWon ? "You win" : "Bot wins"} the match`}
               />
-              <Label>{s.result!.resolution}</Label>
+              <Label muted>{s.result!.resolution}</Label>
               {s.result!.winner !== s.result!.matchWinner && (
-                <Label>The round winner reached 502 and lost the match.</Label>
+                <Label small>
+                  The round winner reached 502 and lost the match.
+                </Label>
               )}
-              <Label>{saveStatus}</Label>
-              <Button label="Retry history save" onPress={() => void retry()} />
+              <View style={local.saveBox}>
+                <Label small muted>
+                  {saveStatus}
+                </Label>
+              </View>
+              <Button
+                label="Retry history save"
+                variant="secondary"
+                compact
+                onPress={() => void retry()}
+              />
             </Panel>
             <Button label="Play again" onPress={restart} tone="gold" />
-            <Button label="History" onPress={() => router.push("/history")} />
+            <View style={local.resultActionsRow}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="History"
+                  variant="secondary"
+                  onPress={() => router.push("/history")}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="Home"
+                  variant="secondary"
+                  onPress={() => confirm("leave")}
+                />
+              </View>
+            </View>
           </>
         ) : (
           <>
-            <Label>
-              {s.result!.starter === "human" ? "You start" : "Bot starts"} next:
-              fewer points this round. A tie uses the round winner (project
-              fallback).
-            </Label>
+            <Panel accent="teal">
+              <Label small muted>
+                {s.result!.starter === "human" ? "You start" : "Bot starts"}{" "}
+                next: fewer points this round. A tie uses the round winner
+                (project fallback).
+              </Label>
+            </Panel>
             <Button label="Next round" onPress={() => send({ type: "next" })} />
+            <Button
+              label="Home"
+              variant="secondary"
+              onPress={() => confirm("leave")}
+            />
           </>
         )}
-        <Button label="Home" onPress={() => confirm("leave")} />
       </Page>
     );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 4 }}>
-        <View style={[styles.row, { justifyContent: "space-between" }]}>
+      <View style={local.hud}>
+        <View style={local.hudTop}>
           <Label heading>Round {s.round}</Label>
-          <Button label="Menu" onPress={() => setMenu(true)} />
+          <Button
+            label="Menu"
+            variant="secondary"
+            compact
+            onPress={() => setMenu(true)}
+          />
         </View>
-        <View style={[styles.row, { justifyContent: "space-between" }]}>
-          <Label>
+        <View style={local.scoreBar}>
+          <Text style={local.scoreBarText}>
             You {s.totals.human} · Bot {s.totals.bot}
-          </Label>
-          <Label>Lower wins · 502</Label>
+          </Text>
+          <Text style={local.scoreBarHint}>Lower wins · 502</Text>
         </View>
       </View>
+
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{
-          padding: 12,
-          gap: 10,
-          flexGrow: 1,
-          justifyContent: "center",
-        }}
+        contentContainerStyle={local.arenaScroll}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.row, { justifyContent: "center" }]}>
+        <View
+          style={[
+            local.botPill,
+            s.actor === "bot" && {
+              borderColor: colors.gold,
+              backgroundColor: colors.surfaceElevated,
+            },
+          ]}
+        >
+          <View style={local.miniStack}>
+            <View style={{ transform: [{ rotate: "-8deg" }] }}>
+              <Card back mini />
+            </View>
+            <View
+              style={{
+                marginLeft: -18,
+                transform: [{ rotate: "6deg" }],
+              }}
+            >
+              <Card back mini />
+            </View>
+          </View>
           <Text
-            accessibilityElementsHidden
-            style={{ fontSize: 24, color: colors.teal }}
+            style={[
+              local.botText,
+              s.actor === "bot" && { color: colors.gold },
+            ]}
           >
-            ▧
-          </Text>
-          <Label>
             Bot · {s.hands.bot.length} cards ·{" "}
             {s.actor === "bot" ? "Bot's turn" : "Waiting"}
-          </Label>
+          </Text>
         </View>
-        <View style={[styles.row, { justifyContent: "center" }]}>
-          <Motion event={`${s.matchId}:${top}`}>
-            <Card card={top} large />
-          </Motion>
-          <View style={{ gap: 8, alignItems: "center" }}>
-            <Card back />
-            <DrawFeedback
-              event={token}
-              active={s.message.includes("drew")}
-              towardHuman={s.actor === "bot"}
-            />
-            <Label>{s.draw.length} in draw pile</Label>
+
+        <View style={local.tableMat}>
+          <View style={local.pilesRow}>
+            <View style={local.pileCol}>
+              <Text style={local.pileTag}>DISCARD</Text>
+              <Motion event={`${s.matchId}:${top}`}>
+                <Card card={top} large />
+              </Motion>
+            </View>
+
+            <View style={local.pileCol}>
+              <Text style={local.pileTag}>DRAW PILE</Text>
+              <View style={{ alignItems: "center" }}>
+                <Card back />
+                <DrawFeedback
+                  event={token}
+                  active={s.message.includes("drew")}
+                  towardHuman={s.actor === "bot"}
+                />
+              </View>
+              <Text style={local.drawCount}>{s.draw.length} in draw pile</Text>
+            </View>
           </View>
-        </View>
-        <Motion event={`${s.matchId}:${s.activeSuit}`} kind="status">
-          <View style={{ alignItems: "center" }}>
-            <Label>
-              Active suit: {suitNames[s.activeSuit]} {symbols[s.activeSuit]}
-            </Label>
+
+          <Motion event={`${s.matchId}:${s.activeSuit}`} kind="status">
+            <View style={local.suitPill}>
+              <View
+                style={[
+                  local.suitDot,
+                  { backgroundColor: isRedSuit ? colors.coral : colors.teal },
+                ]}
+              />
+              <Text style={local.suitPillText}>
+                Active suit: {suitNames[s.activeSuit]} {symbols[s.activeSuit]}
+              </Text>
+            </View>
             {top.slice(2) === "J" && s.phase !== "suit" && (
-              <Label>
+              <Text style={local.calledByText}>
                 {s.calledBy === "human" ? "You" : "Bot"} called{" "}
                 {suitNames[s.activeSuit]}
-              </Label>
+              </Text>
             )}
-          </View>
-        </Motion>
+          </Motion>
+        </View>
       </ScrollView>
-      <View style={{ paddingHorizontal: 12, gap: 6, paddingBottom: 8 }}>
+
+      <View style={local.bottomDock}>
         <View
-          style={{
-            backgroundColor: colors.surface,
-            padding: 12,
-            borderRadius: 16,
-            gap: 4,
-          }}
+          style={[
+            local.statusCard,
+            {
+              borderLeftColor: s.pending
+                ? colors.coral
+                : s.actor === "bot"
+                  ? colors.gold
+                  : colors.teal,
+            },
+          ]}
         >
           <Motion event={token} kind="status">
             <Announce
@@ -239,8 +380,14 @@ export default function Game() {
               announcement={`${prompt}. ${s.message}. ${s.phase === "suit" ? "Suit call pending" : `Active suit: ${suitNames[s.activeSuit]}`}${error ? `. ${error}` : ""}`}
             />
           </Motion>
-          <Label>{s.message}</Label>
-          {error !== "" && <Label>{error}</Label>}
+          <Label small muted>
+            {s.message}
+          </Label>
+          {error !== "" && (
+            <View style={local.errorBox}>
+              <Text style={local.errorText}>{error}</Text>
+            </View>
+          )}
           <Button
             label={
               response
@@ -254,14 +401,19 @@ export default function Game() {
             disabled={!response || s.actor !== "human"}
             onPress={() => response && send(response)}
             tone={s.pending ? "coral" : "teal"}
+            compact
           />
         </View>
-        <Label>Your hand · {s.hands.human.length} cards · Swipe for more</Label>
+
+        <Text style={local.handLabel}>
+          Your hand · {s.hands.human.length} cards · Swipe for more
+        </Text>
         <ScrollView
           horizontal
           contentContainerStyle={{
             gap: 10,
-            paddingVertical: 4,
+            paddingTop: 6,
+            paddingBottom: 4,
             paddingRight: 8,
           }}
           showsHorizontalScrollIndicator
@@ -274,32 +426,27 @@ export default function Game() {
                 playable={actions.some(
                   (a) => a.type === "play" && a.card === card,
                 )}
+                dimmed={s.actor === "human" && s.phase === "turn"}
                 onPress={() => send({ type: "play", card })}
               />
             ))}
           </View>
         </ScrollView>
       </View>
+
       <Modal
         visible={menu}
         transparent
         animationType="none"
         onRequestClose={() => setMenu(false)}
       >
-        <View
-          accessibilityViewIsModal
-          style={{
-            flex: 1,
-            backgroundColor: "#10172BF2",
-            justifyContent: "center",
-            padding: 24,
-          }}
-        >
+        <View accessibilityViewIsModal style={local.modalBackdrop}>
           <Panel>
             <Label heading>Match menu</Label>
             <Button label="Continue playing" onPress={() => setMenu(false)} />
             <Button
               label="How to Play"
+              variant="secondary"
               onPress={() => {
                 setMenu(false);
                 router.push("/rules");
@@ -307,6 +454,7 @@ export default function Game() {
             />
             <Button
               label="Restart match"
+              tone="gold"
               onPress={() => {
                 setMenu(false);
                 confirm("restart");
@@ -314,6 +462,7 @@ export default function Game() {
             />
             <Button
               label="Leave match"
+              tone="coral"
               onPress={() => {
                 setMenu(false);
                 confirm("leave");
@@ -322,43 +471,50 @@ export default function Game() {
           </Panel>
         </View>
       </Modal>
+
       <Modal
         visible={s.phase === "suit" && s.actor === "human"}
         transparent
         animationType="none"
         onRequestClose={() => {}}
       >
-        <View
-          accessibilityViewIsModal
-          style={{
-            flex: 1,
-            backgroundColor: "#10172BF2",
-            justifyContent: "center",
-            padding: 24,
-          }}
-        >
-          <Panel>
+        <View accessibilityViewIsModal style={local.modalBackdrop}>
+          <Panel accent="teal">
             <Announce focus text="Choose a suit" />
-            {suits.map((suit) => (
-              <Pressable
-                key={suit}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: selected === suit }}
-                onPress={() => setSelected(suit)}
-                style={{
-                  padding: 16,
-                  minHeight: 52,
-                  borderWidth: 2,
-                  borderRadius: 12,
-                  borderColor: selected === suit ? colors.teal : colors.card,
-                }}
-              >
-                <Text style={styles.text}>
-                  {selected === suit ? "✓ " : ""}
-                  {suitNames[suit]} {symbols[suit]}
-                </Text>
-              </Pressable>
-            ))}
+            <Label small muted>
+              Select the active suit the Bot must follow.
+            </Label>
+            <View style={local.suitGrid}>
+              {suits.map((suit) => {
+                const isSelected = selected === suit;
+                const red = suit === "H" || suit === "D";
+                return (
+                  <Pressable
+                    key={suit}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => setSelected(suit)}
+                    style={[
+                      local.suitTile,
+                      isSelected && local.suitTileSelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        local.suitTileSymbol,
+                        { color: red ? colors.coral : colors.text },
+                      ]}
+                    >
+                      {symbols[suit]}
+                    </Text>
+                    <Text style={local.suitTileLabel}>
+                      {isSelected ? "✓ " : ""}
+                      {suitNames[suit]} {symbols[suit]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <Button
               label={selected ? `Call ${suitNames[selected]}` : "Select a suit"}
               disabled={!selected}
@@ -370,3 +526,244 @@ export default function Game() {
     </SafeAreaView>
   );
 }
+
+const local = StyleSheet.create({
+  hud: {
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 4,
+    gap: 6,
+  },
+  hudTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  scoreBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  scoreBarText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  scoreBarHint: {
+    color: colors.mutedText,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  arenaScroll: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 8,
+    flexGrow: 1,
+    justifyContent: "center",
+  },
+  botPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    alignSelf: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  miniStack: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  botText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  tableMat: {
+    backgroundColor: colors.tableMid,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 10,
+    alignItems: "center",
+  },
+  pilesRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 22,
+  },
+  pileCol: {
+    alignItems: "center",
+    gap: 5,
+  },
+  pileTag: {
+    color: colors.mutedText,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
+  drawCount: {
+    color: colors.mutedText,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  suitPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  suitDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  suitPillText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  calledByText: {
+    color: colors.gold,
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: 4,
+  },
+  bottomDock: {
+    paddingHorizontal: 12,
+    paddingBottom: 6,
+    gap: 5,
+  },
+  statusCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    padding: 10,
+    borderRadius: 16,
+    gap: 5,
+  },
+  errorBox: {
+    backgroundColor: colors.coralDim,
+    borderColor: colors.coral,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  errorText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  handLabel: {
+    color: colors.mutedText,
+    fontSize: 12,
+    fontWeight: "700",
+    paddingHorizontal: 2,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "#060A14EB",
+    justifyContent: "center",
+    padding: 20,
+  },
+  suitGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  suitTile: {
+    width: "48%",
+    minHeight: 82,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
+    gap: 4,
+  },
+  suitTileSelected: {
+    borderColor: colors.teal,
+    borderWidth: 2,
+    backgroundColor: colors.tealDim,
+  },
+  suitTileSymbol: {
+    fontSize: 28,
+    lineHeight: 32,
+  },
+  suitTileLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  resultHero: {
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 6,
+  },
+  resultBadge: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  resultBadgeText: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  scoreTableRow: {
+    gap: 2,
+  },
+  scorePlayer: {
+    color: colors.mutedText,
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  scoreDetail: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  scoreDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  saveBox: {
+    backgroundColor: colors.tableMid,
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  resultActionsRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+});
